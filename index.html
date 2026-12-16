@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Temporizador Comodoro</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+  :root {
+    --accent: #FF3B30;
+    --accent-rgb: 255, 59, 48;
+    --bg-window: rgba(28, 28, 32, 0.88);
+    --bg-panel: rgba(255, 255, 255, 0.07);
+    --bg-panel-hover: rgba(255, 255, 255, 0.13);
+    --border-glass: rgba(255, 255, 255, 0.16);
+    --text-primary: #F5F5F7;
+    --text-secondary: rgba(245, 245, 247, 0.62);
+    --shadow-window: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  body.light-mode {
+    --bg-window: rgba(246, 246, 248, 0.92);
+    --bg-panel: rgba(0, 0, 0, 0.05);
+    --bg-panel-hover: rgba(0, 0, 0, 0.09);
+    --border-glass: rgba(0, 0, 0, 0.12);
+    --text-primary: #1D1D1F;
+    --text-secondary: rgba(29, 29, 31, 0.58);
+    --shadow-window: 0 20px 50px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .window {
+    width: 100%;
+    height: 100%;
+    background: var(--bg-window);
+    backdrop-filter: blur(32px) saturate(180%);
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    border: 1px solid var(--border-glass);
+    border-radius: 18px;
+    box-shadow: var(--shadow-window);
+    color: var(--text-primary);
+    display: flex;
+    flex-direction: column;
+    transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .titlebar {
+    height: 44px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border-glass);
+    -webkit-app-region: drag;
+    cursor: grab;
+  }
+
+  .traffic-lights {
+    display: flex;
+    gap: 8px;
+    -webkit-app-region: no-drag;
+  }
+
+  .tl-btn {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 0.5px solid rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+
+  .tl-btn:hover { transform: scale(1.12); filter: brightness(1.1); }
+  .tl-close { background: #FF5F56; }
+  .tl-min { background: #FFBD2E; }
+  .tl-max { background: #27C93F; }
+
+  .window-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text-secondary);
+  }
+
+  .top-actions {
+    display: flex;
+    gap: 6px;
+    -webkit-app-region: no-drag;
+  }
+
+  .icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.18s ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--bg-panel-hover);
+    border-color: var(--border-glass);
+  }
+
+  .icon-btn.active {
+    background: rgba(var(--accent-rgb), 0.22);
+    color: var(--accent);
+    border-color: rgba(var(--accent-rgb), 0.45);
+  }
+
+  .content {
+    flex: 1;
+    padding: 18px 24px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .segmented-control {
+    display: flex;
+    background: var(--bg-panel);
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid var(--border-glass);
+    width: 100%;
+    max-width: 330px;
+  }
+
+  .seg-btn {
+    flex: 1;
+    padding: 6px 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .seg-btn.active {
+    background: var(--accent);
+    color: #FFFFFF;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(var(--accent-rgb), 0.4);
+  }
+
+  .timer-wrapper {
+    position: relative;
+    width: 210px;
+    height: 210px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 6px 0;
+  }
+
+  svg.progress-ring {
+    transform: rotate(-90deg);
+    width: 210px;
+    height: 210px;
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--bg-panel);
+    stroke-width: 9;
+  }
+
+  .ring-fg {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 9;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.35s linear, stroke 0.3s ease;
+    filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.45));
+  }
+
+  .timer-center {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .time-display {
+    font-size: 46px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .session-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 6px;
+    font-weight: 500;
+  }
+
+  .task-input {
+    width: 100%;
+    max-width: 300px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glass);
+    border-radius: 10px;
+    padding: 8px 14px;
+    color: var(--text-primary);
+    font-size: 13px;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .task-input:focus {
+    border-color: var(--accent);
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 4px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 28px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.42);
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+
+  .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-primary:active { transform: scale(0.97); }
+
+  .btn-secondary {
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    border: 1px solid var(--border-glass);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .btn-secondary:hover { background: var(--bg-panel-hover); }
+
+  .cycle-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 310px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  .cycle-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .dots {
+    display: flex;
+    gap: 5px;
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bg-panel-hover);
+    transition: background 0.25s ease;
+  }
+
+  .dot.filled {
+    background: var(--accent);
+    box-shadow: 0 0 6px rgba(var(--accent-rgb), 0.6);
+  }
+
+  /* Settings Sheet */
+  .settings-overlay {
+    position: absolute;
+    inset: 44px 0 0 0;
+    background: var(--bg-window);
+    backdrop-filter: blur(36px);
+    padding: 16px 24px 20px;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    z-index: 20;
+    animation: fadeIn 0.2s ease;
+  }
+
+  .settings-overlay.open { display: flex; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .setting-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12.5px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border-glass);
+  }
+
+  .setting-row input[type="number"],
+  .setting-row select {
+    padding: 4px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border-glass);
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    outline: none;
+  }
+
+  .setting-row input[type="number"] {
+    width: 60px;
+    text-align: right;
+  }
+
+  .setting-row select option {
+    background: #1e1e22;
+    color: #f5f5f7;
+  }
+
+  .alarm-picker {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .color-swatches {
+    display: flex;
+    gap: 7px;
+  }
+
+  .swatch {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: transform 0.15s ease;
+  }
+
+  .swatch.active {
+    border-color: #fff;
+    transform: scale(1.15);
+  }
+
+  /* Compact Mode */
+  body.compact .segmented-control,
+  body.compact .task-input,
+  body.compact .cycle-footer,
+  body.compact .window-title {
+    display: none;
+  }
+
+  body.compact .timer-wrapper {
+    width: 130px;
+    height: 130px;
+    margin: 2px 0;
+  }
+
+  body.compact svg.progress-ring {
+    width: 130px;
+    height: 130px;
+  }
+
+  body.compact .time-display {
+    font-size: 30px;
+  }
+</style>
+</head>
+<body>
+  <div class="window" id="appWindow">
+    <div class="titlebar pywebview-drag-region">
+      <div class="traffic-lights">
+        <button class="tl-btn tl-close" title="Cerrar" onclick="winClose()"></button>
+        <button class="tl-btn tl-min" title="Minimizar" onclick="winMinimize()"></button>
+        <button class="tl-btn tl-max" title="Modo Compacto / Completo" onclick="toggleCompact()"></button>
+      </div>
+      <div class="window-title">Temporizador Comodoro</div>
+      <div class="top-actions">
+        <button class="icon-btn" id="testAlarmBtn" title="Probar sonido de alarma" onclick="playSelectedAlarm()">🔔</button>
+        <button class="icon-btn" id="rainBtn" title="Sonido ambiental de lluvia" onclick="toggleRain()">🌧️</button>
+        <button class="icon-btn" id="themeBtn" title="Cambiar aspecto Claro / Oscuro" onclick="toggleTheme()">🌓</button>
+        <button class="icon-btn" id="settingsBtn" title="Ajustes" onclick="toggleSettings()">⚙️</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="segmented-control">
+        <button class="seg-btn active" data-mode="focus" onclick="switchMode('focus')">Enfoque</button>
+        <button class="seg-btn" data-mode="short" onclick="switchMode('short')">Descanso</button>
+        <button class="seg-btn" data-mode="long" onclick="switchMode('long')">Largo</button>
+      </div>
+
+      <div class="timer-wrapper">
+        <svg class="progress-ring" viewBox="0 0 210 210">
+          <circle class="ring-bg" cx="105" cy="105" r="92"></circle>
+          <circle class="ring-fg" id="progressCircle" cx="105" cy="105" r="92"></circle>
+        </svg>
+        <div class="timer-center">
+          <div class="time-display" id="timeDisplay">25:00</div>
+          <div class="session-label" id="sessionLabel">Sesión de enfoque</div>
+        </div>
+      </div>
+
+      <input type="text" class="task-input" id="taskInput" placeholder="¿En qué te vas a enfocar hoy?" />
+
+      <div class="controls">
+        <button class="btn-secondary" onclick="resetTimer()">Reiniciar</button>
+        <button class="btn-primary" id="startPauseBtn" onclick="toggleTimer()">Iniciar</button>
+        <button class="btn-secondary" onclick="skipSession()">Saltar</button>
+      </div>
+
+      <div class="cycle-footer">
+        <div class="cycle-left">
+          <span>Ciclo</span>
+          <div class="dots" id="cycleDots"></div>
+          <span id="cycleText">0 / 4</span>
+        </div>
+        <span id="activeAlarmBadge">🔔 Marimba Apple</span>
+      </div>
+    </div>
+
+    <!-- Panel de Ajustes -->
+    <div class="settings-overlay" id="settingsPanel">
+      <div class="setting-group">
+        <div class="setting-row">
+          <span>Enfoque (min)</span>
+          <input type="number" id="cfgFocus" min="1" max="120" value="25">
+        </div>
+        <div class="setting-row">
+          <span>Descanso corto (min)</span>
+          <input type="number" id="cfgShort" min="1" max="60" value="5">
+        </div>
+        <div class="setting-row">
+          <span>Descanso largo (min)</span>
+          <input type="number" id="cfgLong" min="1" max="60" value="15">
+        </div>
+        <div class="setting-row">
+          <span>Pomodoros por ciclo</span>
+          <input type="number" id="cfgCycles" min="1" max="10" value="4">
+        </div>
+        <div class="setting-row">
+          <span>Inicio automático</span>
+          <input type="checkbox" id="cfgAutoStart">
+        </div>
+        <div class="setting-row">
+          <span>Sonido de alarma</span>
+          <div class="alarm-picker">
+            <select id="cfgAlarmSound">
+              <option value="marimba">Marimba Apple</option>
+              <option value="classic">Timbre Clásico</option>
+              <option value="zen">Campana Zen</option>
+              <option value="digital">Digital Moderno</option>
+            </select>
+            <button type="button" class="icon-btn" style="width:26px;height:26px;" title="Escuchar" onclick="previewDropdownAlarm()">▶</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>Color de énfasis</span>
+          <div class="color-swatches" id="swatches">
+            <div class="swatch active" style="background:#FF3B30" data-hex="#FF3B30" data-rgb="255, 59, 48"></div>
+            <div class="swatch" style="background:#007AFF" data-hex="#007AFF" data-rgb="0, 122, 255"></div>
+            <div class="swatch" style="background:#AF52DE" data-hex="#AF52DE" data-rgb="175, 82, 222"></div>
+            <div class="swatch" style="background:#FF9500" data-hex="#FF9500" data-rgb="255, 149, 0"></div>
+            <div class="swatch" style="background:#34C759" data-hex="#34C759" data-rgb="52, 199, 89"></div>
+            <div class="swatch" style="background:#8E8E93" data-hex="#8E8E93" data-rgb="142, 142, 147"></div>
+          </div>
+        </div>
+      </div>
+      <button class="btn-primary" style="width:100%" onclick="saveSettings()">Guardar y Aplicar</button>
+    </div>
+  </div>
+
+<script>
+  let config = {
+    focus: 25,
+    short: 5,
+    long: 15,
+    cycles: 4,
+    autoStart: false,
+    alarmSound: 'marimba',
+    accentHex: '#FF3B30',
+    accentRgb: '255, 59, 48'
+  };
+
+  const alarmLabels = {
+    marimba: 'Marimba Apple',
+    classic: 'Timbre Clásico',
+    zen: 'Campana Zen',
+    digital: 'Digital Moderno'
+  };
+
+  let mode = 'focus';
+  let remaining = config.focus * 60;
+  let total = config.focus * 60;
+  let running = false;
+  let intervalId = null;
+  let completedPomodoros = 0;
+  let isCompact = false;
+
+  const circle = document.getElementById('progressCircle');
+  const radius = 92;
+  const circumference = 2 * Math.PI * radius;
+  circle.style.strokeDasharray = `${circumference} ${circumference}`;
+
+  function updateRing() {
+    const progress = total > 0 ? remaining / total : 0;
+    const offset = circumference - progress * circumference;
+    circle.style.strokeDashoffset = offset;
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function renderDots() {
+    const container = document.getElementById('cycleDots');
+    container.innerHTML = '';
+    const currentInCycle = completedPomodoros % config.cycles;
+    for (let i = 0; i < config.cycles; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i < currentInCycle ? ' filled' : '');
+      container.appendChild(d);
+    }
+    document.getElementById('cycleText').textContent = `${currentInCycle} / ${config.cycles}`;
+  }
+
+  function updateUI() {
+    document.getElementById('timeDisplay').textContent = formatTime(remaining);
+    updateRing();
+    renderDots();
+  }
+
+  function switchMode(newMode) {
+    mode = newMode;
+    running = false;
+    clearInterval(intervalId);
+    document.getElementById('startPauseBtn').textContent = 'Iniciar';
+    document.querySelectorAll('.seg-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === newMode);
+    });
+    const labels = {
+      focus: 'Sesión de enfoque',
+      short: 'Descanso corto',
+      long: 'Descanso largo'
+    };
+    document.getElementById('sessionLabel').textContent = labels[newMode];
+    total = config[newMode] * 60;
+    remaining = total;
+    updateUI();
+  }
+
+  function toggleTimer() {
+    getAudioCtx(); // Desbloquea audio en navegadores al interactuar
+    if (running) {
+      running = false;
+      clearInterval(intervalId);
+      document.getElementById('startPauseBtn').textContent = 'Reanudar';
+    } else {
+      running = true;
+      document.getElementById('startPauseBtn').textContent = 'Pausar';
+      intervalId = setInterval(() => {
+        if (remaining > 0) {
+          remaining--;
+          updateUI();
+        } else {
+          handleSessionEnd();
+        }
+      }, 1000);
+    }
+  }
+
+  function resetTimer() {
+    running = false;
+    clearInterval(intervalId);
+    document.getElementById('startPauseBtn').textContent = 'Iniciar';
+    remaining = total;
+    updateUI();
+  }
+
+  function skipSession() {
+    handleSessionEnd();
+  }
+
+  function handleSessionEnd() {
+    running = false;
+    clearInterval(intervalId);
+    playSelectedAlarm();
+    if (mode === 'focus') {
+      completedPomodoros++;
+      if (completedPomodoros % config.cycles === 0) {
+        switchMode('long');
+      } else {
+        switchMode('short');
+      }
+    } else {
+      switchMode('focus');
+    }
+    if (config.autoStart) {
+      toggleTimer();
+    }
+  }
+
+  function toggleSettings() {
+    document.getElementById('settingsPanel').classList.toggle('open');
+  }
+
+  function toggleTheme() {
+    document.body.classList.toggle('light-mode');
+  }
+
+  document.querySelectorAll('.swatch').forEach(sw => {
+    sw.addEventListener('click', () => {
+      document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+      sw.classList.add('active');
+      config.accentHex = sw.dataset.hex;
+      config.accentRgb = sw.dataset.rgb;
+    });
+  });
+
+  function saveSettings() {
+    config.focus = Math.max(1, parseInt(document.getElementById('cfgFocus').value) || 25);
+    config.short = Math.max(1, parseInt(document.getElementById('cfgShort').value) || 5);
+    config.long = Math.max(1, parseInt(document.getElementById('cfgLong').value) || 15);
+    config.cycles = Math.max(1, parseInt(document.getElementById('cfgCycles').value) || 4);
+    config.autoStart = document.getElementById('cfgAutoStart').checked;
+    config.alarmSound = document.getElementById('cfgAlarmSound').value;
+
+    document.documentElement.style.setProperty('--accent', config.accentHex);
+    document.documentElement.style.setProperty('--accent-rgb', config.accentRgb);
+    document.getElementById('activeAlarmBadge').textContent = '🔔 ' + alarmLabels[config.alarmSound];
+
+    toggleSettings();
+    switchMode(mode);
+  }
+
+  // Integración nativa de ventana (pywebview)
+  function winClose() {
+    if (window.pywebview && window.pywebview.api) {
+      window.pywebview.api.close_window();
+    } else {
+      window.close();
+    }
+  }
+
+  function winMinimize() {
+    if (window.pywebview && window.pywebview.api) {
+      window.pywebview.api.minimize_window();
+    }
+  }
+
+  function toggleCompact() {
+    isCompact = !isCompact;
+    document.body.classList.toggle('compact', isCompact);
+    if (window.pywebview && window.pywebview.api) {
+      window.pywebview.api.set_compact(isCompact);
+    }
+  }
+
+  // Motor de Audio Sintetizado (Web Audio API) — 4 Alarmas + Lluvia Ambiental
+  let audioCtx = null;
+  function getAudioCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playSelectedAlarm() {
+    playAlarmByType(config.alarmSound);
+  }
+
+  function previewDropdownAlarm() {
+    const selected = document.getElementById('cfgAlarmSound').value;
+    playAlarmByType(selected);
+  }
+
+  function playAlarmByType(type) {
+    const ctx = getAudioCtx();
+    const now = ctx.currentTime;
+
+    if (type === 'marimba') {
+      // Arpegio cálido tipo Marimba de iOS/macOS
+      const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.13);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.13);
+        gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.13 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.13 + 0.55);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.13);
+        osc.stop(now + idx * 0.13 + 0.6);
+      });
+    } else if (type === 'classic') {
+      // Timbre clásico mecánico de doble campana
+      for (let i = 0; i < 14; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(i % 2 === 0 ? 1180 : 1420, now + i * 0.065);
+        gain.gain.setValueAtTime(0.001, now + i * 0.065);
+        gain.gain.exponentialRampToValueAtTime(0.2, now + i * 0.065 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.065 + 0.06);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.065);
+        osc.stop(now + i * 0.065 + 0.065);
+      }
+    } else if (type === 'zen') {
+      // Cuenco tibetano / campana Zen con armónicos largos
+      [256, 512, 768].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.22 / (idx + 1), now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 2.5);
+      });
+    } else if (type === 'digital') {
+      // Doble bip electrónico moderno (4 pulsos)
+      const offsets = [0, 0.14, 0.42, 0.56];
+      offsets.forEach(off => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(880, now + off);
+        gain.gain.setValueAtTime(0.001, now + off);
+        gain.gain.exponentialRampToValueAtTime(0.11, now + off + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.1);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + off);
+        osc.stop(now + off + 0.11);
+      });
+    }
+  }
+
+  // Sonido ambiental de lluvia suave (ruido rosa filtrado)
+  let rainNode = null;
+  let rainPlaying = false;
+  function toggleRain() {
+    const ctx = getAudioCtx();
+    const btn = document.getElementById('rainBtn');
+    if (rainPlaying && rainNode) {
+      rainNode.disconnect();
+      rainNode = null;
+      rainPlaying = false;
+      btn.classList.remove('active');
+    } else {
+      const bufferSize = 2 * ctx.sampleRate;
+      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.022;
+        b6 = white * 0.115926;
+      }
+      const whiteNoise = ctx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      whiteNoise.loop = true;
+      whiteNoise.connect(ctx.destination);
+      whiteNoise.start(0);
+      rainNode = whiteNoise;
+      rainPlaying = true;
+      btn.classList.add('active');
+    }
+  }
+
+  updateUI();
+</script>
+</body>
+</html>
