@@ -1,0 +1,60 @@
+name: Compilar Temporizador Comodoro (Windows y Mac)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install pywebview pyinstaller
+
+      - name: Generar ejecutable .exe independiente
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --name "Temporizador_Comodoro" --add-data "index.html;." --add-data "icon.svg;." main.py
+
+      - name: Subir ejecutable de Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: Temporizador-Comodoro-Windows-EXE
+          path: dist/Temporizador_Comodoro.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install pywebview pyinstaller
+
+      - name: Generar app nativa .app para macOS
+        run: |
+          pyinstaller --noconfirm --windowed --name "Temporizador Comodoro" --add-data "index.html:." --add-data "icon.svg:." main.py
+          cd dist && zip -r Temporizador-Comodoro-macOS.zip "Temporizador Comodoro.app"
+
+      - name: Subir aplicación de macOS
+        uses: actions/upload-artifact@v4
+        with:
+          name: Temporizador-Comodoro-macOS-APP
+          path: dist/Temporizador-Comodoro-macOS.zip
